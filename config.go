@@ -14,18 +14,20 @@ import (
 	"path/filepath"
 	"strings"
 	"syscall"
+	"time"
 )
 
 type config struct {
-	socketPath     string
-	powershellPath string
-	pipeName       string
-	format         string
-	foreground     bool
-	verbose        bool
-	stop           bool
-	logFile        string
-	version        bool
+	socketPath        string
+	powershellPath    string
+	powershellTimeout time.Duration
+	pipeName          string
+	format            string
+	foreground        bool
+	verbose           bool
+	stop              bool
+	logFile           string
+	version           bool
 }
 
 var version = "(development version)"
@@ -58,6 +60,7 @@ func newConfig() *config {
 
 	flag.StringVar(&c.socketPath, "socket", defaultSocketPath(), "a path of UNIX domain socket to listen")
 	flag.StringVar(&c.powershellPath, "powershell-path", powershellPath(), "a path of Windows PowerShell")
+	flag.DurationVar(&c.powershellTimeout, "powershell-timeout", 0, "how long to wait for PowerShell.exe to start, per attempt (default: 3s, 6s, then 10s)")
 	flag.StringVar(&c.pipeName, "pipename", "openssh-ssh-agent", "a name of pipe to connect")
 	flag.BoolVar(&c.foreground, "foreground", false, "run in foreground mode")
 	flag.BoolVar(&c.verbose, "verbose", false, "verbose mode")
@@ -78,7 +81,24 @@ func newConfig() *config {
 		os.Exit(1)
 	}
 
+	waitTimes = powershellWaitTimes(waitTimes, c.powershellTimeout)
+
 	return c
+}
+
+// powershellWaitTimes returns the limits for the PowerShell.exe start
+// attempts: the defaults, or, if timeout is set, timeout for every attempt.
+// PowerShell.exe can take well over 10s to start on a loaded machine or under
+// endpoint protection; each killed attempt throws that start away.
+func powershellWaitTimes(defaults []time.Duration, timeout time.Duration) []time.Duration {
+	if timeout <= 0 {
+		return defaults
+	}
+	times := make([]time.Duration, len(defaults))
+	for i := range times {
+		times[i] = timeout
+	}
+	return times
 }
 
 func getOutputFormat(format string) string {

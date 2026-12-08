@@ -144,6 +144,14 @@ $ $HOME/wsl2-ssh-agent --verbose --foreground
 [L] 2025/07/29 19:51:33 ssh: closed
 ```
 
+### PowerShell.exe starts slowly
+
+wsl2-ssh-agent waits 3, 6, then 10 seconds for PowerShell.exe to start, and kills it after each limit. On a busy machine, or with antivirus software that scans every new process, PowerShell.exe may need longer; the log then shows `PowerShell.exe does not respond in 3s` and the agent may give up. Use the `-powershell-timeout` option to wait longer on every attempt:
+
+```
+eval $($HOME/wsl2-ssh-agent -powershell-timeout 30s)
+```
+
 ## How It Works
 
 The SSH client in Linux communicates with an agent via a UNIX domain socket, while the ssh-agent.exe service on Windows listens on a named pipe. This tool connects the two using the following mechanism:
