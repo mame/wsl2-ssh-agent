@@ -81,16 +81,24 @@ func newConfig() *config {
 		os.Exit(1)
 	}
 
-	// PowerShell.exe can take well over 10s to start on a loaded machine or
-	// under endpoint protection; each killed attempt throws that start away.
-	if c.powershellTimeout > 0 {
-		waitTimes = make([]time.Duration, len(waitTimes))
-		for i := range waitTimes {
-			waitTimes[i] = c.powershellTimeout
-		}
-	}
+	waitTimes = powershellWaitTimes(waitTimes, c.powershellTimeout)
 
 	return c
+}
+
+// powershellWaitTimes returns the limits for the PowerShell.exe start
+// attempts: the defaults, or, if timeout is set, timeout for every attempt.
+// PowerShell.exe can take well over 10s to start on a loaded machine or under
+// endpoint protection; each killed attempt throws that start away.
+func powershellWaitTimes(defaults []time.Duration, timeout time.Duration) []time.Duration {
+	if timeout <= 0 {
+		return defaults
+	}
+	times := make([]time.Duration, len(defaults))
+	for i := range times {
+		times[i] = timeout
+	}
+	return times
 }
 
 func getOutputFormat(format string) string {
